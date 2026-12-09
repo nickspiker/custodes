@@ -6,5 +6,7 @@ description = "K-of-N social recovery for TOKEN identities: Shamir secret sharin
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/nickspiker/custodes"
 readme = "README.md"
+keywords = ["shamir", "secret-sharing", "recovery", "identity", "token"]
+categories = ["cryptography"]
 
 [dependencies]

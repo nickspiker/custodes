@@ -1,8 +1,8 @@
-//! custodes — K-of-N social recovery for TOKEN identities.
+//! custodes: K-of-N social recovery for TOKEN identities.
 //!
 //! Lose every device and normal attestation is impossible: there is no surviving device left to vouch for a new one.
 //! custodes is the layer TOKEN invokes for exactly that case.
-//! It splits a recovery secret into `N` shards under a threshold `K` (Shamir secret sharing over GF(2⁸)); any `K` custodians cooperating reconstruct the secret on new hardware, and fewer than `K` learn nothing — information-theoretically, not merely computationally.
+//! It splits a recovery secret into `N` shards under a threshold `K` (Shamir secret sharing over GF(2⁸)); any `K` custodians cooperating reconstruct the secret on new hardware, and fewer than `K` learn nothing, information-theoretically, not merely computationally.
 //!
 //! # What this crate is, and is not
 //!
@@ -11,12 +11,12 @@
 //! By deliberate design it does NOT store shards (distribution is Photon's job), transmit anything (transport is Photon's job), manage device attestation (that is TOKEN's bootstrap), or know what the secret *is* (it is an opaque bytestring; semantics live above).
 //!
 //! Two boundaries are therefore left as integration seams: per-custodian encryption binds to TOKEN's KEM (see [`Shard::encrypt_to`]), and the out-of-band verification phrase binds to the `voca` wordlist crate (see [`notify_custodians`]).
-//! The split/reconstruct math below is complete and tested; those two seams are not — calling them panics with a descriptive `todo!`.
+//! The split/reconstruct math below is complete and tested; those two seams are not: calling them panics with a descriptive `todo!`.
 //!
 //! # Honesty note
 //!
 //! The GF(2⁸) arithmetic here is textbook and correct, but not yet hardened: [`gf_mul`]/[`gf_inv`] are not constant-time, so any deployment where `split`/`reconstruct` timing is observable to an attacker needs a constant-time pass first.
-//! Reconstruction also performs no integrity check of its own — a custodian who returns a corrupted shard silently corrupts the output.
+//! Reconstruction also performs no integrity check of its own: a custodian who returns a corrupted shard silently corrupts the output.
 //! Bind a MAC/AEAD at the encryption seam so a tampered shard is rejected before it ever reaches [`reconstruct`].
 //!
 //! # Shape
@@ -52,11 +52,11 @@ pub enum Error {
     EmptySecret,
     /// Reconstruction was attempted with fewer than `need` distinct shards.
     NotEnoughShards { have: usize, need: u8 },
-    /// Shards disagree on body length or recorded threshold — they are not from one split.
+    /// Shards disagree on body length or recorded threshold: they are not from one split.
     MismatchedShards,
     /// Two shards carry the same x-coordinate; one is a duplicate or a forgery.
     DuplicateShardIndex(u8),
-    /// A shard carries index 0, the reserved secret coordinate — never a valid share.
+    /// A shard carries index 0, the reserved secret coordinate, never a valid share.
     ZeroShardIndex,
 }
 
@@ -85,7 +85,7 @@ impl core::fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-/// A cryptographically secure source of randomness, injected by the caller so the crate stays pure — no OS entropy, no dependencies.
+/// A cryptographically secure source of randomness, injected by the caller so the crate stays pure: no OS entropy, no dependencies.
 /// `split` draws `K-1` random field elements per secret byte from it.
 ///
 /// Production callers wire their platform CSPRNG here; tests use a deterministic stub, which must NEVER be used for real splits.
@@ -96,7 +96,7 @@ pub trait Rng {
 
 /// A person you trust, addressed by their TOKEN identity.
 ///
-/// custodes never contacts them — it only records who a shard is *for*; Photon delivers it.
+/// custodes never contacts them: it only records who a shard is *for*; Photon delivers it.
 /// Their `pubkey` is a TOKEN pubkey, the same identity substrate the rest of the stack uses.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Custodian {
@@ -145,7 +145,7 @@ pub struct RecoveryPolicyBuilder {
 }
 
 impl RecoveryPolicyBuilder {
-    /// Set the threshold `K` — how many of the `N` custodians must cooperate to reconstruct.
+    /// Set the threshold `K`: how many of the `N` custodians must cooperate to reconstruct.
     pub fn threshold(mut self, k: u8) -> Self {
         self.threshold = Some(k);
         self
@@ -182,7 +182,7 @@ impl RecoveryPolicyBuilder {
 
 /// One Shamir share.
 ///
-/// `index` is the x-coordinate (1..=N, never 0 — that is the secret's own coordinate); `body` holds one GF(2⁸) evaluation per secret byte; `threshold` is carried so [`reconstruct`] can refuse with too few shards rather than silently return garbage.
+/// `index` is the x-coordinate (1..=N, never 0: that is the secret's own coordinate); `body` holds one GF(2⁸) evaluation per secret byte; `threshold` is carried so [`reconstruct`] can refuse with too few shards rather than silently return garbage.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Shard {
     /// The Shamir x-coordinate of this share (1..=N).
@@ -207,7 +207,7 @@ impl Shard {
     /// PENDING (TOKEN integration): seal this shard to a custodian's pubkey so Photon can deliver it, and so a tampered shard is rejected before [`reconstruct`].
     ///
     /// Binds to TOKEN's KEM plus an AEAD whose tag is the integrity check the bare math lacks.
-    /// Not yet implemented — see the crate-level honesty note.
+    /// Not yet implemented: see the crate-level honesty note.
     pub fn encrypt_to(&self, _recipient_pubkey: &[u8; 32]) -> Vec<u8> {
         todo!("seal-to-pubkey binds to TOKEN's KEM + AEAD (integration phase)")
     }
@@ -215,7 +215,7 @@ impl Shard {
 
 /// Accumulates shards as custodians respond, deduped by index, until the policy threshold is met.
 ///
-/// Pure bookkeeping: it does NO cryptographic verification — feed it already-verified, already-decrypted shards (the AEAD tag check is the encryption seam's job, not the collector's).
+/// Pure bookkeeping: it does NO cryptographic verification: feed it already-verified, already-decrypted shards (the AEAD tag check is the encryption seam's job, not the collector's).
 #[derive(Clone, Debug)]
 pub struct ShardCollector {
     threshold: u8,
@@ -255,7 +255,7 @@ impl ShardCollector {
 
 /// A request to reconstitute an identity on new hardware after total device loss.
 ///
-/// Pure data — Photon delivers it to the custodians; the per-custodian `voca` phrase derived from it (see [`notify_custodians`]) is what they verify out of band.
+/// Pure data: Photon delivers it to the custodians; the per-custodian `voca` phrase derived from it (see [`notify_custodians`]) is what they verify out of band.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RecoveryRequest {
     /// The handle being recovered.
@@ -275,7 +275,7 @@ impl RecoveryRequest {
 
 /// PENDING (voca integration): derive one human-readable verification phrase per custodian from the request content, fresh per request.
 ///
-/// Binds to the `voca` wordlist crate; the phrase is what the custodian reads back to you over a channel an attacker cannot intercept — the out-of-band step that defeats a remote attacker who intercepted the TOKEN request but cannot phone your mother.
+/// Binds to the `voca` wordlist crate; the phrase is what the custodian reads back to you over a channel an attacker cannot intercept, the out-of-band step that defeats a remote attacker who intercepted the TOKEN request but cannot phone your mother.
 /// Not yet implemented.
 pub fn notify_custodians(_request: &RecoveryRequest, _policy: &RecoveryPolicy) -> Vec<String> {
     todo!("voca-phrase derivation binds to the voca crate (integration phase)")
@@ -310,7 +310,7 @@ pub fn split(secret: &[u8], policy: &RecoveryPolicy, rng: &mut impl Rng) -> Resu
 /// Reconstruct the secret from `shards` via Lagrange interpolation at x=0 over GF(2⁸).
 ///
 /// Requires at least the recorded threshold of mutually consistent, distinct-indexed shards; uses the first `K` of them.
-/// Returns [`Error::NotEnoughShards`] rather than silently producing garbage when too few are supplied — but note this is a usability guard, not integrity: a corrupted-but-well-formed shard still corrupts the output (see the crate honesty note).
+/// Returns [`Error::NotEnoughShards`] rather than silently producing garbage when too few are supplied, but note this is a usability guard, not integrity: a corrupted-but-well-formed shard still corrupts the output (see the crate honesty note).
 pub fn reconstruct(shards: &[Shard]) -> Result<Vec<u8>> {
     let first = shards.first().ok_or(Error::NotEnoughShards { have: 0, need: 1 })?;
     let need = first.threshold;
@@ -370,7 +370,7 @@ fn gf_mul(mut a: u8, mut b: u8) -> u8 {
     p
 }
 
-/// Multiplicative inverse in GF(2⁸): a⁻¹ = a²⁵⁴ (since a²⁵⁵ = 1 for a ≠ 0), by square-and-multiply. `gf_inv(0)` is 0 and is never called with 0 — x-coordinates are distinct and nonzero, so every `x_i ^ x_j` is nonzero.
+/// Multiplicative inverse in GF(2⁸): a⁻¹ = a²⁵⁴ (since a²⁵⁵ = 1 for a ≠ 0), by square-and-multiply. `gf_inv(0)` is 0 and is never called with 0: x-coordinates are distinct and nonzero, so every `x_i ^ x_j` is nonzero.
 fn gf_inv(a: u8) -> u8 {
     let mut result = 1u8;
     let mut base = a;
@@ -398,7 +398,7 @@ fn gf_eval(coeffs: &[u8], x: u8) -> u8 {
 mod tests {
     use super::*;
 
-    /// Deterministic counter "RNG" — TEST ONLY, never cryptographically secure.
+    /// Deterministic counter "RNG": TEST ONLY, never cryptographically secure.
     struct CountRng(u8);
     impl Rng for CountRng {
         fn fill(&mut self, out: &mut [u8]) {
@@ -444,7 +444,7 @@ mod tests {
         let pol = policy(1, 3);
         let mut rng = CountRng(1);
         let shards = split(b"x", &pol, &mut rng).unwrap();
-        // K=1: any single shard reconstructs (no secrecy — valid but pointless).
+        // K=1: any single shard reconstructs (no secrecy: valid but pointless).
         assert_eq!(reconstruct(&shards[1..2]).unwrap(), b"x");
     }
 

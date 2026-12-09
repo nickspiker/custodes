@@ -18,14 +18,14 @@ the user's device.
 
 A person you trust. Mom. Spouse. Oldest friend. Colleague.
 
-They don't need to understand cryptography. They hold an encrypted shard —
+They don't need to understand cryptography. They hold an encrypted shard:
 a VSF blob stored in their Photon vault, keyed to their TOKEN identity. They
 cannot read it. They cannot use it alone. If K of your N custodians cooperate,
 your identity can be reconstructed on new hardware. That's it.
 
 The shard content is opaque to them because the underlying secret is already
 encrypted. Custodians cannot collude usefully below threshold. Above threshold
-they cooperate deliberately — because you asked them to.
+they cooperate deliberately, because you asked them to.
 
 ---
 
@@ -44,8 +44,8 @@ Total loss:     all devices gone → no existing device to attest from
 
 Total loss invokes the social graph. You obtain new hardware, claim your handle,
 and request recovery. Your custodians are notified. Each is shown a voca
-verification phrase — human-readable, unambiguous, generated fresh per request.
-They verify out of band (phone call, in person — however you trust), confirm
+verification phrase: human-readable, unambiguous, generated fresh per request.
+They verify out of band (phone call, in person, however you trust), confirm
 the phrase, and release their shard. Once K shards arrive, Lagrange interpolation
 reconstructs the secret. Your identity moves to the new device.
 
@@ -82,18 +82,18 @@ Lower K: easier to recover if some custodians become unreachable.
 ## API shape
 
 ```rust
-// Split — on a working device, distribute shards to custodians
-let shards = custodes::split(&identity_secret, &policy, &mut rng)?; // rng: caller's CSPRNG — the crate stays pure (no OS entropy, no deps)
-for (custodian, shard) in policy.custodians().zip(shards) {
+// Split: on a working device, distribute shards to custodians
+let shards = custodes::split(&identity_secret, &policy, &mut rng)?; // rng: caller's CSPRNG, the crate stays pure (no OS entropy, no deps)
+for (custodian, shard) in policy.custodians().iter().zip(shards) {
     photon::send(&custodian.handle, shard.encrypt_to(&custodian.pubkey))?;
 }
 
-// Request — on new hardware, after total loss
+// Request: on new hardware, after total loss
 let request = RecoveryRequest::new(handle, new_device_pubkey, eagle_time::now());
-let phrases = custodes::notify_custodians(&request, &policy)?;
+let phrases = custodes::notify_custodians(&request, &policy);
 // phrases: voca-encoded, one per custodian, for out-of-band verification
 
-// Collect — as custodians respond
+// Collect: as custodians respond
 let mut collector = ShardCollector::new(&policy);
 for response in incoming_responses {
     collector.add(response.verify_and_decrypt(&new_device_key)?)?;
@@ -133,7 +133,7 @@ the same identity substrate.
 
 ## Verification codes
 
-Recovery requests generate voca phrases — human-readable, wordlist-derived,
+Recovery requests generate voca phrases: human-readable, wordlist-derived,
 unambiguous. One phrase per custodian, fresh per request, derived from the
 request content. The custodian reads it to you over the phone. You confirm
 it matches what the UI shows. This step defeats remote attackers who could
@@ -150,11 +150,11 @@ Core implemented and tested: Shamir split/reconstruct over GF(2⁸) (Lagrange at
 
 Two integration seams are stubbed (`todo!`) until the TOKEN/voca phase: per-custodian encryption (`Shard::encrypt_to`, binds TOKEN's KEM + an AEAD) and the out-of-band verification phrases (`notify_custodians`, binds the `voca` crate).
 
-Honesty note in the crate docs: the GF(2⁸) arithmetic is textbook-correct but not yet constant-time, and `reconstruct` has no integrity check of its own — a corrupted shard corrupts the output until the AEAD tag at the encryption seam rejects it. Both are deliberate, documented, and gated on integration.
+Honesty note in the crate docs: the GF(2⁸) arithmetic is textbook-correct but not yet constant-time, and `reconstruct` has no integrity check of its own: a corrupted shard corrupts the output until the AEAD tag at the encryption seam rejects it. Both are deliberate, documented, and gated on integration.
 
 ## Terminology
 
-custodes recovers a TOKEN identity — its *ihi* (the provable identity) and the device *ira* it is bound to — when every device is lost. Custodians are themselves TOKEN identities (their pubkeys are TOKEN pubkeys); verification phrases are *voca*-encoded for the phone channel. The shared identity vocabulary (*ihi*, *ira*, *wairua*, *whakaira*, the chip states) is defined in the cross-stack glossary: `GLOSSARY.md` in the ferros repo.
+custodes recovers a TOKEN identity, its *ihi* (the provable identity) and the device *ira* it is bound to, when every device is lost. Custodians are themselves TOKEN identities (their pubkeys are TOKEN pubkeys); verification phrases are *voca*-encoded for the phone channel. The shared identity vocabulary (*ihi*, *ira*, *wairua*, *whakaira*, the chip states) is defined in the cross-stack glossary: `docs/GLOSSARY.md` in the ferros repo.
 
 ---
 
